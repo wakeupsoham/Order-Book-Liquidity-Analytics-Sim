@@ -28,4 +28,24 @@ struct DepthSnapshot {
   std::vector<Level> asks;
 };
 
+/// Aggregate trade: one taker order's fills at a single price.
+struct Trade {
+  PriceTicks price;
+  QtyLots qty;
+  std::int64_t trade_ts_us{};
+  /// True if the buyer's order was resting, so the aggressor sold.
+  bool buyer_is_maker{};
+
+  /// The side of the book the trade took liquidity from.
+  [[nodiscard]] Side resting_side() const noexcept {
+    return buyer_is_maker ? Side::Bid : Side::Ask;
+  }
+};
+
+/// Best bid and ask after one book update. A side with no quote is empty.
+struct Quote {
+  std::optional<Level> bid;
+  std::optional<Level> ask;
+};
+
 }  // namespace obl

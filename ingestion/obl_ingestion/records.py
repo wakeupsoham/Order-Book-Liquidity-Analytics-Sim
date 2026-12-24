@@ -11,7 +11,8 @@ from enum import StrEnum
 
 from obl_engine import Levels
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+"""2 added `analytics_digest`. Version 1 recordings are still readable."""
 
 
 class Kind(StrEnum):
@@ -24,7 +25,6 @@ class Kind(StrEnum):
     SNAPSHOT = "snapshot"
     SNAPSHOT_FAILED = "snapshot_failed"
     TICK = "tick"
-    # Recorded market data that the engine does not consume yet.
     TRADE = "trade"
     BOOK_TICKER = "book_ticker"
     # Notes: context and self-checks, never inputs.
@@ -66,4 +66,6 @@ class Record:
     state: str | None = None
     digest: int | None = None
     """CHECKPOINT: the engine's state and book hash after the previous record."""
+    analytics_digest: int | None = None
+    """CHECKPOINT: hash of all liquidity events and flow totals so far."""
     detail: str | None = None

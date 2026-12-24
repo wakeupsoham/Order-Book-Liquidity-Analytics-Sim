@@ -16,12 +16,12 @@ import asyncio
 import logging
 import ssl
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from obl_engine import ConnectAction, SnapshotAction, SyncConfig
+from obl_engine import AnalyticsConfig, ConnectAction, SnapshotAction, SyncConfig
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
@@ -31,6 +31,9 @@ from .instrument import Instrument
 from .journal import JournalWriter
 from .metrics import LatencyWindow
 from .records import Kind, Record
+
+if TYPE_CHECKING:
+    from obl_engine import LiquidityEvent
 
 log = logging.getLogger("obl.capture")
 
@@ -44,6 +47,7 @@ class CaptureConfig:
     ws_url: str
     snapshot_limit: int = 5000
     sync: SyncConfig = field(default_factory=SyncConfig)
+    analytics: AnalyticsConfig = field(default_factory=AnalyticsConfig)
     handover_after_s: float = 23 * 3600.0
     """Replace connections before Binance's 24 h limit closes them."""
     handover_timeout_s: float = 30.0
@@ -110,7 +114,7 @@ class SymbolCapture:
         on_applied: Callable[[Record, EngineDriver], None] | None = None,
     ) -> None:
         self.instrument = instrument
-        self.driver = EngineDriver(config.sync)
+        self.driver = EngineDriver(config.sync, config.analytics)
         self._config = config
         self._rest = rest
         self._journal = journal
@@ -146,6 +150,9 @@ class SymbolCapture:
         self.live_ticks = 0
         self.ticks = 0
         self.transitions: deque[dict[str, Any]] = deque(maxlen=1000)
+        self.events: deque[LiquidityEvent] = deque(maxlen=1000)
+        """Recent liquidity events. Not recorded: replay reproduces them."""
+        self.event_counts: Counter[str] = Counter()
 
     # --- Lifecycle ---------------------------------------------------------
 
@@ -165,8 +172,9 @@ class SymbolCapture:
                 if now - next_tick > 1.0:
                     next_tick = now  # after a long stall, do not fire a burst of ticks
                 self._note(Kind.TICK)
+                self._collect_events()
                 self.ticks += 1
-                self.live_ticks += self.driver.sync.valid
+                self.live_ticks += self.driver.engine.valid
                 self._manage_handover(now)
                 if now >= next_checkpoint:
                     next_checkpoint = now + _CHECKPOINT_S
@@ -182,14 +190,15 @@ class SymbolCapture:
         for task in pending:
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)
+        self._collect_events()
         self._checkpoint()
 
     def status(self) -> dict[str, Any]:
-        view = self.driver.sync.view(1)
+        view = self.driver.engine.view(1)
         return {
             "symbol": self.instrument.symbol,
-            "state": self.driver.sync.state,
-            "valid": self.driver.sync.valid,
+            "state": self.driver.engine.state,
+            "valid": self.driver.engine.valid,
             "last_update_id": view.last_update_id if view else None,
             "coverage_bps": view.coverage_bps if view else None,
             "live_fraction": round(self.live_ticks / self.ticks, 4) if self.ticks else 0.0,
@@ -197,7 +206,8 @@ class SymbolCapture:
             "recording_failure": self._journal.failure,
             "journal_max_queue": self._journal.max_depth,
             **self.counts,
-            "engine": self.driver.sync.stats(),
+            "engine": self.driver.engine.stats(),
+            "events": dict(sorted(self.event_counts.items())),
             "handling_us": self.handling_ns.summary(1_000),
             "exchange_lag_ms": self.exchange_lag_us.summary(1_000),
             "loop_delay_ms": self.loop_delay_ns.summary(1_000_000),
@@ -239,13 +249,19 @@ class SymbolCapture:
             )
         )
 
+    def _collect_events(self) -> None:
+        found = self.driver.engine.take_events()
+        self.events.extend(found)
+        self.event_counts.update(e["type"] for e in found)
+
     def _checkpoint(self) -> None:
-        sync = self.driver.sync
-        view = sync.view(0)
+        engine = self.driver.engine
+        view = engine.view(0)
         self._note(
             Kind.CHECKPOINT,
-            state=sync.state,
-            digest=sync.digest(),
+            state=engine.state,
+            digest=engine.digest(),
+            analytics_digest=engine.analytics_digest(),
             last_id=view.last_update_id if view else None,
         )
 

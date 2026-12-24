@@ -1,4 +1,4 @@
-"""Command line: capture, verify and recover sessions."""
+"""Command line: capture, verify, analyze and recover sessions."""
 
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from . import logs
+from .analysis import analyze_session
 from .binance import RestError
 from .journal import JournalError, recover
-from .replay import verify_session
+from .replay import ConfigError, verify_session
 from .session import run
 from .settings import Settings
 
@@ -29,6 +30,19 @@ def main(argv: list[str] | None = None) -> int:
         ("recover", "repair a session whose process died"),
     ):
         commands.add_parser(name, help=text).add_argument("session", type=Path)
+    analyze = commands.add_parser(
+        "analyze", help="replay a session and export its metrics and liquidity events"
+    )
+    analyze.add_argument("session", type=Path)
+    analyze.add_argument("--out", type=Path, required=True, metavar="DIRECTORY")
+    analyze.add_argument("--every", type=float, default=1.0, metavar="SECONDS")
+    analyze.add_argument(
+        "--set",
+        type=json.loads,
+        default={},
+        metavar="JSON",
+        help='analytics settings to change, such as \'{"detector": {"band_bps": 25}}\'',
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -38,6 +52,10 @@ def main(argv: list[str] | None = None) -> int:
             report = verify_session(args.session)
             print(json.dumps(report.to_dict(), indent=2))
             return 0 if report.ok else 1
+        if args.command == "analyze":
+            result = analyze_session(args.session, args.out, args.every, args.set)
+            print(json.dumps(result, indent=2))
+            return 0 if result["ok"] else 1
         print(json.dumps({"recovered_records": recover(args.session)}))
         return 0
     except ValidationError as exc:
@@ -45,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
             name = "_".join(str(part) for part in error["loc"][:1]).upper()
             print(f"obl: OBL_{name}: {error['msg']}", file=sys.stderr)
         return 2
-    except JournalError as exc:
+    except (JournalError, ConfigError) as exc:
         print(f"obl: {exc}", file=sys.stderr)
         return 2
 

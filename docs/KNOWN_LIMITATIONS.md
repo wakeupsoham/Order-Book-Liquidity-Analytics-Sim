@@ -14,11 +14,23 @@
   speed in general, have not been benchmarked.
 - A symbol that trades rarely may show STALE when it is only quiet. The
   threshold is configurable; a better liveness signal is planned.
-- After a refresh, levels outside the new known range disappear from the book.
-  Event detection must not treat that as withdrawn liquidity (milestone 4).
 - The decimal parser is tested with random input, not coverage-guided fuzzing:
   Apple clang does not ship libFuzzer.
 - Built and tested only on macOS arm64 with Apple clang.
+
+## Analytics
+
+Limits of each metric are in the [methodology](ANALYTICS_METHODOLOGY.md). In
+general:
+
+- Events are inferred from aggregated data and arrive about 250 ms late.
+- About a quarter of reported migrations on BTC and ETH are coincidence.
+- Spoofing-like patterns are common in ordinary trading and have not been checked
+  against any known case.
+- Default thresholds were chosen by judgement and checked on 20 minutes of three
+  symbols from one afternoon. Other markets and conditions may need other values.
+- Bucket width is fixed when a session starts, even if the price later moves far.
+- Live events are kept in memory only. Replay reproduces them from the recording.
 
 ## Capture and recording
 

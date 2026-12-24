@@ -1,7 +1,6 @@
 # Data contracts
 
-The engine uses the depth and control inputs today. Trades and best quotes are
-recorded, and the engine will use them from milestone 4.
+What the engine takes in, what is recorded and what comes out.
 
 ## Units
 
@@ -38,7 +37,7 @@ These are filled where they apply:
 | `conn_id`, `request_id` | int64 | Match answers to engine actions |
 
 Values that hold for the whole session (schema version, venue, symbol, scales,
-sync configuration) are in its `session.json`.
+sync and analytics settings) are in its `session.json`.
 
 ## Kinds
 
@@ -47,16 +46,42 @@ sync configuration) are in its `session.json`.
 | `depth` | Input | `first_id` (U), `last_id` (u), `bids`, `asks` |
 | `snapshot` | Input | `request_id`, `last_id`, `snapshot_limit`, `bids`, `asks` |
 | `start`, `tick`, `connected`, `disconnected`, `depth_rejected`, `snapshot_failed` | Input | IDs, and any error in `detail` |
-| `trade` | Data | `trade_id`, `price`, `qty`, `trade_ts_us`, `buyer_is_maker`, first and last individual trade IDs |
-| `book_ticker` | Data | `last_id`, one-level `bids` and `asks`; empty if a side has no quote |
+| `trade` | Input | `trade_id`, `price`, `qty`, `trade_ts_us`, `buyer_is_maker`, first and last individual trade IDs |
+| `book_ticker` | Input | `last_id`, one-level `bids` and `asks`; empty if a side has no quote |
 | `rejected` | Note | Reason and start of the bad message, in `detail` |
 | `handover` | Note | A planned connection switch |
-| `checkpoint` | Check | `state` and book `digest` after the previous record |
+| `checkpoint` | Check | `state`, book `digest` and `analytics_digest` after the previous record |
 
 - Depth quantities are absolute replacements. Zero removes the level.
 - If a price repeats within one depth event, the last entry wins.
 - Binance's `m = true` means the buyer was the maker, so the aggressor is the
   **seller**.
+
+Schema version 2 added `analytics_digest`. Version 1 recordings can still be
+replayed and analyzed, but only their book is checked.
+
+## Metrics and events
+
+Neither is recorded, because replay reproduces both. `obl analyze` writes:
+
+- `metrics.jsonl`: one row per interval with `state`, `book` (empty unless LIVE),
+  `bid_concentration`, `ask_concentration`, `windows` and `detectors`, which
+  includes current walls.
+- `events.jsonl`: one row per liquidity event.
+
+| Event field | Meaning |
+|---|---|
+| `type`, `side`, `price`, `bucket_ticks` | What and where. `price` is the bucket's edge |
+| `to_price` | Destination of a possible migration |
+| `at_us` | Exchange time of the depth update |
+| `qty` | Size of the change, or a wall's peak |
+| `remaining_qty`, `executed_qty` | Still displayed; traded against it |
+| `threshold_qty` | The size that counted as unusual |
+| `cause`, `emptied` | Likely cause of a reduction; whether the bucket emptied |
+| `duration_us`, `count`, `score` | See the [methodology](ANALYTICS_METHODOLOGY.md) |
+
+Files use ordinary units. The Python bindings return the same fields in ticks
+and lots.
 
 ## Engine actions
 

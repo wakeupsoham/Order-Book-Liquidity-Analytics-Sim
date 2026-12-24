@@ -62,9 +62,10 @@ then a correct prefix of the session instead of a recording with a hole in it.
 
 ## Checkpoints
 
-Every 10 seconds, and at shutdown, the live engine's state and a hash of its
-whole book are recorded. `obl verify` rebuilds the book from the inputs alone and
-compares both at every checkpoint.
+Every 10 seconds, and at shutdown, the live engine's state, a hash of its whole
+book and a hash of all liquidity events and flow totals are recorded.
+`obl verify` rebuilds everything from the inputs alone and compares all three at
+every checkpoint.
 
 ## How this was tested
 

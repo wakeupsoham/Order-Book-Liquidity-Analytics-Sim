@@ -14,14 +14,14 @@ from typing import Any
 
 import aiohttp
 import certifi
-from obl_engine import SyncConfig
+from obl_engine import ANALYTICS_VERSION, SyncConfig
 
 from .binance import RequestBudget, RestClient, RestError
 from .capture import CaptureConfig, SymbolCapture
 from .driver import EngineDriver
 from .journal import JournalWriter, write_json_atomic
 from .records import SCHEMA_VERSION, Record
-from .replay import config_to_dict
+from .replay import analytics_config, config_to_dict
 from .settings import Settings
 
 log = logging.getLogger("obl.session")
@@ -59,6 +59,8 @@ async def capture_symbol(
         "price_decimals": instrument.price_decimals,
         "qty_decimals": instrument.qty_decimals,
         "sync_config": config_to_dict(config.sync),
+        "analytics_version": ANALYTICS_VERSION,
+        "analytics_config": config_to_dict(config.analytics),
         "started_at": _now(),
         "ended_at": None,
         "clock_offset": await _clock_offset(rest),
@@ -107,7 +109,12 @@ async def run(
     sync = SyncConfig()
     sync.refresh_interval = int(settings.refresh_interval_s * 1e9)
     sync.stale_after = int(settings.stale_after_s * 1e9)
-    config = CaptureConfig(settings.ws_url, snapshot_limit=settings.snapshot_limit, sync=sync)
+    config = CaptureConfig(
+        settings.ws_url,
+        snapshot_limit=settings.snapshot_limit,
+        sync=sync,
+        analytics=analytics_config(settings.analytics),
+    )
 
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls)) as http:
         rest = RestClient(http, settings.rest_url, RequestBudget(settings.rest_weight_per_minute))

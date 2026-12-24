@@ -52,8 +52,8 @@ async def test_handover_forced_gap_and_audit(
             capture_symbol("BTCUSDT", config, rest, tmp_path, stop, tls, captures=captures)
         )
         try:
-            await until(lambda: captures and captures[0].driver.sync.valid)
-            sync_state = captures[0].driver.sync
+            await until(lambda: captures and captures[0].driver.engine.valid)
+            sync_state = captures[0].driver.engine
             await until(lambda: captures[0].counts["handovers"] == 1)
             await until(lambda: sync_state.stats()["refreshes_ok"] >= 1)
             assert sync_state.stats()["resyncs"] == 0

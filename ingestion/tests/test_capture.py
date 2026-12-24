@@ -55,20 +55,20 @@ class Run:
 
     @property
     def state(self) -> str:
-        return self.capture.driver.sync.state if self.captures else ""
+        return self.capture.driver.engine.state if self.captures else ""
 
     @property
     def stats(self) -> dict[str, int]:
-        return self.capture.driver.sync.stats()
+        return self.capture.driver.engine.stats()
 
     @property
     def path(self) -> list[tuple[str, str]]:
         return [(t["to"], t["reason"]) for t in self.capture.transitions]
 
     def observe(self, record: Record, driver: EngineDriver) -> None:
-        if not driver.sync.valid:
+        if not driver.engine.valid:
             return
-        view = driver.sync.view(10_000)
+        view = driver.engine.view(10_000)
         assert view is not None
         bids, asks = self.exchange.history[view.last_update_id]
         assert dict(zip(view.bids.prices, view.bids.qtys, strict=True)) == bids
@@ -111,7 +111,7 @@ async def scenario(
     report = verify_session(directory)
     assert report.ok, report
     assert report.complete
-    assert report.final_digest == run.capture.driver.sync.digest()
+    assert report.final_digest == run.capture.driver.engine.digest()
     assert report.stats == run.stats
     return run, report, summary
 
@@ -208,7 +208,7 @@ async def test_silence_is_stale_then_recovers(exchange: FakeExchange, tmp_path: 
     async def script(run: Run) -> None:
         exchange.stalled = True
         await run.until(lambda: run.state == "STALE")
-        assert not run.capture.driver.sync.valid
+        assert not run.capture.driver.engine.valid
         exchange.stalled = False  # events were lost meanwhile, so this is a gap
         await run.live_again()
 

@@ -16,12 +16,19 @@ if(OBL_SANITIZE)
 endif()
 
 add_library(obl_engine STATIC
+  src/analytics.cpp
   src/decimal.cpp
+  src/detector.cpp
+  src/flow.cpp
+  src/metrics.cpp
   src/order_book.cpp
+  src/symbol_engine.cpp
   src/synchronizer.cpp)
 target_include_directories(obl_engine PUBLIC include)
 target_compile_options(obl_engine PRIVATE
-  -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror)
+  -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror
+  # Fused multiply-add would make results depend on the CPU.
+  -ffp-contract=off)
 
 if(OBL_BUILD_TESTS)
   include(FetchContent)
@@ -32,7 +39,11 @@ if(OBL_BUILD_TESTS)
   list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
   add_executable(obl_tests
+    tests/test_analytics.cpp
     tests/test_decimal.cpp
+    tests/test_detector.cpp
+    tests/test_flow.cpp
+    tests/test_metrics.cpp
     tests/test_order_book.cpp
     tests/test_order_book_property.cpp
     tests/test_synchronizer.cpp

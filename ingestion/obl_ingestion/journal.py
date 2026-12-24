@@ -50,9 +50,11 @@ _SCHEMA = pa.schema(
         ("buyer_is_maker", pa.bool_()),
         ("state", pa.string()),
         ("digest", pa.uint64()),
+        ("analytics_digest", pa.uint64()),
         ("detail", pa.string()),
     ]
 )
+_SCHEMA_V1 = _SCHEMA.remove(_SCHEMA.get_field_index("analytics_digest"))
 _SCALARS = [f.name for f in fields(Record) if f.name not in ("kind", "bids", "asks")]
 
 
@@ -102,7 +104,7 @@ def _read_stream(path: Path) -> tuple[list[pa.RecordBatch], bool]:
     with path.open("rb") as f:
         try:
             reader = pa.ipc.open_stream(f)
-            if reader.schema != _SCHEMA:
+            if reader.schema not in (_SCHEMA, _SCHEMA_V1):
                 raise JournalError(f"{path.name} has an unexpected schema")
             while True:
                 try:
@@ -119,7 +121,7 @@ def _read_stream(path: Path) -> tuple[list[pa.RecordBatch], bool]:
 
 def _compact(path: Path, batches: list[pa.RecordBatch]) -> None:
     """Write batches as Parquet beside `path`, verified before it is renamed."""
-    table = pa.Table.from_batches(batches, schema=_SCHEMA).combine_chunks()
+    table = pa.Table.from_batches(batches).combine_chunks()
     target = path.with_suffix(".parquet")
     tmp = path.with_suffix(".parquet.tmp")
     pq.write_table(table, tmp, compression="zstd", row_group_size=20_000)

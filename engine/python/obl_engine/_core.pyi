@@ -1,4 +1,7 @@
 from collections.abc import Sequence
+from typing import Literal, TypedDict
+
+ANALYTICS_VERSION: int
 
 def parse_decimal(text: str, decimals: int) -> int: ...
 def decimals_from_increment(text: str) -> int: ...
@@ -32,6 +35,58 @@ class SyncConfig:
     refresh_interval: int
     min_refresh_spacing: int
     min_coverage_bps: float
+    def __init__(self) -> None: ...
+
+class MetricsConfig:
+    imbalance_levels: list[int]
+    depth_bands_bps: list[float]
+    weight_half_life_bps: float
+    weight_band_bps: float
+    def __init__(self) -> None: ...
+
+class DetectorConfig:
+    band_bps: float
+    holdback_ms: int
+    baseline_s: int
+    warmup_s: int
+    significant_quantile: float
+    large_quantile: float
+    min_qty: int
+    local_ratio: float
+    local_neighbours: int
+    wall_persistence_ms: int
+    wall_exit_ratio: float
+    consumed_ratio: float
+    cancelled_ratio: float
+    migration_window_ms: int
+    migration_distance_bps: float
+    migration_similarity: float
+    spoof_max_life_ms: int
+    spoof_max_executed: float
+    spoof_max_mid_move_bps: float
+    spoof_zone_bps: float
+    spoof_lookback_ms: int
+    spoof_min_repeats: int
+    spoof_cooldown_ms: int
+    absorption_volume_ratio: float
+    absorption_retained: float
+    absorption_flow_share: float
+    absorption_gap_ms: int
+    absorption_window_ms: int
+    def __init__(self) -> None: ...
+
+class AnalyticsConfig:
+    metrics: MetricsConfig
+    detector: DetectorConfig
+    bucket_ticks: list[int]
+    auto_bucket_bps: float
+    windows_s: list[int]
+    sample_ms: int
+    return_ms: int
+    rolling_levels: int
+    concentration_band_bps: float
+    large_trade_multiple: float
+    large_trade_min_history: int
     def __init__(self) -> None: ...
 
 class Transition:
@@ -76,8 +131,95 @@ class BookView:
     @property
     def coverage_bps(self) -> float | None: ...
 
-class Synchronizer:
-    def __init__(self, config: SyncConfig = ...) -> None: ...
+class BandDepth(TypedDict):
+    bps: float
+    bid_qty: int
+    ask_qty: int
+    complete: bool
+    imbalance: float | None
+
+class BookMetrics(TypedDict):
+    mid: float
+    spread: int
+    spread_bps: float
+    microprice: float
+    microprice_minus_mid: float
+    imbalance: list[float | None]
+    weighted_imbalance: float | None
+    bands: list[BandDepth]
+
+class Concentration(TypedDict):
+    hhi: float
+    top_share: float
+    largest_price: int
+    largest_qty: int
+    buckets: int
+
+class WindowMetrics(TypedDict):
+    window_s: int
+    coverage: float
+    spread_bps_mean: float | None
+    spread_bps_stddev: float | None
+    realized_vol_bps: float | None
+    imbalance_mean: float | None
+    imbalance_stddev: float | None
+    concentration_mean: float | None
+    buy_qty: int
+    sell_qty: int
+    buy_count: int
+    sell_count: int
+    large_count: int
+    mean_trade_qty: float | None
+    trade_imbalance: float | None
+    ofi: int
+    ofi_updates: int
+    ofi_normalized: float | None
+
+class Wall(TypedDict):
+    bucket_ticks: int
+    side: Literal["bid", "ask"]
+    price: int
+    qty: int
+    peak_qty: int
+    executed_qty: int
+    opened_us: int
+
+class DetectorView(TypedDict):
+    bucket_ticks: int
+    significant_qty: int | None
+    large_qty: int | None
+    walls: list[Wall]
+    changes: int
+    trades_matched: int
+    trades_late: int
+    view_errors: int
+
+class Metrics(TypedDict):
+    book: BookMetrics | None
+    bid_concentration: Concentration | None
+    ask_concentration: Concentration | None
+    windows: list[WindowMetrics]
+    detectors: list[DetectorView]
+
+class LiquidityEvent(TypedDict):
+    type: str
+    bucket_ticks: int
+    side: Literal["bid", "ask"]
+    price: int
+    to_price: int | None
+    at_us: int
+    qty: int
+    remaining_qty: int
+    executed_qty: int
+    threshold_qty: int
+    cause: str
+    emptied: bool
+    duration_us: int
+    count: int
+    score: float | None
+
+class SymbolEngine:
+    def __init__(self, sync: SyncConfig = ..., analytics: AnalyticsConfig = ...) -> None: ...
     def start(self, now: int) -> Step: ...
     def on_connected(self, conn_id: int, now: int) -> Step: ...
     def on_disconnected(self, conn_id: int, now: int) -> Step: ...
@@ -102,6 +244,13 @@ class Synchronizer:
     ) -> Step: ...
     def on_snapshot_failed(self, request_id: int, now: int) -> Step: ...
     def on_tick(self, now: int) -> Step: ...
+    def on_trade(
+        self, price: int, qty: int, trade_ts_us: int, buyer_is_maker: bool, now: int
+    ) -> None: ...
+    def on_quote(self, bids: Levels, asks: Levels, now: int) -> None: ...
+    def metrics(self) -> Metrics: ...
+    def take_events(self) -> list[LiquidityEvent]: ...
+    def analytics_digest(self) -> int: ...
     @property
     def state(self) -> str: ...
     @property

@@ -4,17 +4,17 @@ A research platform that rebuilds a live limit order book from public exchange
 data and analyses its liquidity. Market data only: no order execution and no
 private API keys.
 
-**Status:** captures live Binance Spot data, rebuilds the order book, records
-every input and can replay a recording to prove it matches. There is no API or
-user interface yet.
+**Status:** captures live Binance Spot data, rebuilds the order book, calculates
+liquidity metrics, detects liquidity events and records every input. Replaying a
+recording proves the results match. There is no API or user interface yet.
 
 | Milestone | State |
 |---|---|
 | 1. Architecture and data contracts | Done |
 | 2. C++ order book and sync state machine | Done |
 | 3. Binance ingestion and recording | Done |
-| 4. Metrics and liquidity event detection | Next |
-| 5. Backend API | Planned |
+| 4. Metrics and liquidity event detection | Done |
+| 5. Backend API | Next |
 | 6. Frontend and heat map | Planned |
 | 7. Replay controls and UI | Planned |
 | 8. Benchmarks and hardening | Planned |
@@ -43,6 +43,16 @@ under `data/`. Check a recording by replaying it through the engine:
 ```bash
 .venv/bin/obl verify data/<session>
 ```
+
+Export its metrics (one row per second) and liquidity events as JSON lines:
+
+```bash
+.venv/bin/obl analyze data/<session> --out results
+```
+
+Event names describe patterns in public data. They never establish why an order
+changed or who placed it. See the
+[methodology](docs/ANALYTICS_METHODOLOGY.md) before relying on them.
 
 If the process was killed, run `obl recover data/<session>` first. Settings are
 environment variables, listed in [.env.example](.env.example).
@@ -78,5 +88,6 @@ UndefinedBehaviorSanitizer).
 - [Architecture](docs/ARCHITECTURE.md)
 - [Data contracts](docs/DATA_CONTRACTS.md)
 - [Order book reconstruction](docs/ORDERBOOK_RECONSTRUCTION.md)
+- [Analytics methodology](docs/ANALYTICS_METHODOLOGY.md)
 - [Capture and recording](docs/CAPTURE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
