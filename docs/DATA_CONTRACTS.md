@@ -1,7 +1,7 @@
 # Data contracts
 
 The engine uses the depth and control inputs today. Trades and best quotes are
-specified here for milestones 3 and 4.
+recorded, and the engine will use them from milestone 4.
 
 ## Units
 
@@ -19,27 +19,39 @@ Limits on untrusted input: price in 1..10^15, quantity in 0..4x10^13, at most
 200,000 levels per side. Together these guarantee that summing a side cannot
 overflow int64; `types.hpp` checks this at compile time.
 
-## Envelope
+## Record
+
+Every recorded row has these fields, whatever its kind:
 
 | Field | Type | Notes |
 |---|---|---|
-| `schema_version` | int | |
-| `session_id`, `conn_id` | id | Provenance |
-| `ingest_seq` | uint64 | Total order of engine inputs, and the replay order |
-| `venue`, `symbol`, `kind` | enum / string | |
-| `exchange_ts_us` | int64, nullable | Absent on `BookTicker` and snapshots |
+| `seq` | int64 | Total order of the session, and the replay order |
+| `kind` | string | See below |
 | `recv_wall_us` | int64 | Compare with exchange time; includes clock offset |
 | `recv_mono_ns` | int64 | The only clock used for local latency |
 
-## Payloads
+These are filled where they apply:
 
-| Kind | Fields |
-|---|---|
-| `DepthDiff` | `first_id` (U), `last_id` (u), `bids[]`, `asks[]` |
-| `DepthSnapshot` | `last_update_id`, `limit`, `bids[]`, `asks[]`, request and response times |
-| `AggTrade` | `agg_id`, `price`, `qty`, `trade_ts_us`, `aggressor` |
-| `BookTicker` | `update_id`, best bid and ask price and quantity |
-| `Control` | connected, disconnected, snapshot failed, depth rejected, tick |
+| Field | Type | Notes |
+|---|---|---|
+| `exchange_ts_us` | int64 | Absent on quotes and snapshots |
+| `conn_id`, `request_id` | int64 | Match answers to engine actions |
+
+Values that hold for the whole session (schema version, venue, symbol, scales,
+sync configuration) are in its `session.json`.
+
+## Kinds
+
+| Kind | Role | Fields |
+|---|---|---|
+| `depth` | Input | `first_id` (U), `last_id` (u), `bids`, `asks` |
+| `snapshot` | Input | `request_id`, `last_id`, `snapshot_limit`, `bids`, `asks` |
+| `start`, `tick`, `connected`, `disconnected`, `depth_rejected`, `snapshot_failed` | Input | IDs, and any error in `detail` |
+| `trade` | Data | `trade_id`, `price`, `qty`, `trade_ts_us`, `buyer_is_maker`, first and last individual trade IDs |
+| `book_ticker` | Data | `last_id`, one-level `bids` and `asks`; empty if a side has no quote |
+| `rejected` | Note | Reason and start of the bad message, in `detail` |
+| `handover` | Note | A planned connection switch |
+| `checkpoint` | Check | `state` and book `digest` after the previous record |
 
 - Depth quantities are absolute replacements. Zero removes the level.
 - If a price repeats within one depth event, the last entry wins.

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["scikit-build-core>=0.11", "nanobind>=2.5"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "orderbook-liquidity-system"
+version = "0.2.0"
+description = "Live order book reconstruction and recording from public market data"
+requires-python = ">=3.12"
+dependencies = [
+  "aiohttp>=3.11",
+  "certifi",
+  "pyarrow>=18",
+  "pydantic>=2.10",
+  "websockets>=14",
+]
+
+[project.optional-dependencies]
+dev = ["mypy", "pytest", "pytest-asyncio", "pytest-xdist", "ruff"]
+
+[project.scripts]
+obl = "obl_ingestion.cli:main"
+
+[tool.scikit-build]
+cmake.source-dir = "engine"
+cmake.build-type = "Release"
+cmake.define.OBL_BUILD_TESTS = "OFF"
+cmake.define.OBL_BUILD_PYTHON = "ON"
+build-dir = "engine/build/python"
+wheel.packages = ["engine/python/obl_engine", "ingestion/obl_ingestion"]
+
+[tool.pytest.ini_options]
+testpaths = ["ingestion/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-n 4 -m 'not live'"
+markers = ["live: connects to the real exchange; run with -m live"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "ASYNC", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+mypy_path = "engine/python"
+files = ["ingestion/obl_ingestion"]
+
+[[tool.mypy.overrides]]
+module = "pyarrow.*"
+ignore_missing_imports = true
+follow_imports = "skip"

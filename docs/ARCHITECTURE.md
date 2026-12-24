@@ -1,7 +1,8 @@
 # Architecture
 
-Only the C++ engine's book and sync machine exist today. Everything else here
-is the agreed design; the README tracks what is built.
+Built so far: the engine's book and sync machine, the connector, normalizer and
+journal, and replay from the command line. Metrics, event detection, the heat
+map sampler, PostgreSQL, the gateway and the frontend are the agreed design.
 
 ## Overview
 
