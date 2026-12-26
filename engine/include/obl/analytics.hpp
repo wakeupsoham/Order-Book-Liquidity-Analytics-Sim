@@ -68,9 +68,6 @@ struct AnalyticsSnapshot {
   std::vector<DetectorView> detectors;  ///< empty before the first book
 };
 
-/// 1, 2 or 5 times a power of ten: the largest that is not above `x`, or 1.
-[[nodiscard]] std::int64_t round_step(double x) noexcept;
-
 /// All metrics and event detection for one symbol. Reads no clock.
 class Analytics {
  public:

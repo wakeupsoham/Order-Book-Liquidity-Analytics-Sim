@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from obl_engine import AnalyticsConfig, Step, SymbolEngine, SyncConfig
+from obl_engine import AnalyticsConfig, HeatmapConfig, Step, SymbolEngine, SyncConfig
 
 from .records import Kind, Record
 
 
 class EngineDriver:
     def __init__(
-        self, sync: SyncConfig | None = None, analytics: AnalyticsConfig | None = None
+        self,
+        sync: SyncConfig | None = None,
+        analytics: AnalyticsConfig | None = None,
+        heatmap: HeatmapConfig | None = None,
     ) -> None:
-        self.engine = SymbolEngine(sync or SyncConfig(), analytics or AnalyticsConfig())
+        self.engine = SymbolEngine(sync or SyncConfig(), analytics or AnalyticsConfig(), heatmap)
 
     def apply(self, r: Record) -> Step | None:
         """Apply one record. Returns None for kinds that cannot change the sync state."""

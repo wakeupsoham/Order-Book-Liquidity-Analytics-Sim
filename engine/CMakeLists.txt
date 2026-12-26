@@ -20,6 +20,7 @@ add_library(obl_engine STATIC
   src/decimal.cpp
   src/detector.cpp
   src/flow.cpp
+  src/heatmap.cpp
   src/metrics.cpp
   src/order_book.cpp
   src/symbol_engine.cpp
@@ -43,6 +44,7 @@ if(OBL_BUILD_TESTS)
     tests/test_decimal.cpp
     tests/test_detector.cpp
     tests/test_flow.cpp
+    tests/test_heatmap.cpp
     tests/test_metrics.cpp
     tests/test_order_book.cpp
     tests/test_order_book_property.cpp

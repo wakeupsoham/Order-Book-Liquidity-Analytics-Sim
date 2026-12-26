@@ -6,7 +6,8 @@ private API keys.
 
 **Status:** captures live Binance Spot data, rebuilds the order book, calculates
 liquidity metrics, detects liquidity events and records every input. Replaying a
-recording proves the results match. There is no API or user interface yet.
+recording proves the results match. An HTTP and WebSocket API serves the
+live results. There is no user interface yet.
 
 | Milestone | State |
 |---|---|
@@ -14,8 +15,8 @@ recording proves the results match. There is no API or user interface yet.
 | 2. C++ order book and sync state machine | Done |
 | 3. Binance ingestion and recording | Done |
 | 4. Metrics and liquidity event detection | Done |
-| 5. Backend API | Next |
-| 6. Frontend and heat map | Planned |
+| 5. Backend API | Done |
+| 6. Frontend and heat map | Next |
 | 7. Replay controls and UI | Planned |
 | 8. Benchmarks and hardening | Planned |
 
@@ -50,12 +51,24 @@ Export its metrics (one row per second) and liquidity events as JSON lines:
 .venv/bin/obl analyze data/<session> --out results
 ```
 
+If the process was killed, run `obl recover data/<session>` first. Settings are
+environment variables, listed in [.env.example](.env.example).
+
+## Serve the API
+
+```bash
+.venv/bin/obl serve
+```
+
+This captures and records as above, and serves the live results on
+http://127.0.0.1:8000. Browse the endpoints at `/docs`; streams and formats are
+in the [API reference](docs/API.md).
+
+## Reading the results
+
 Event names describe patterns in public data. They never establish why an order
 changed or who placed it. See the
 [methodology](docs/ANALYTICS_METHODOLOGY.md) before relying on them.
-
-If the process was killed, run `obl recover data/<session>` first. Settings are
-environment variables, listed in [.env.example](.env.example).
 
 ## Test
 
@@ -89,5 +102,6 @@ UndefinedBehaviorSanitizer).
 - [Data contracts](docs/DATA_CONTRACTS.md)
 - [Order book reconstruction](docs/ORDERBOOK_RECONSTRUCTION.md)
 - [Analytics methodology](docs/ANALYTICS_METHODOLOGY.md)
+- [API reference](docs/API.md)
 - [Capture and recording](docs/CAPTURE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)

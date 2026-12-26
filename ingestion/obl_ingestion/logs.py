@@ -6,7 +6,11 @@ import json
 import logging
 import sys
 
-_STANDARD = set(logging.makeLogRecord({}).__dict__) | {"message", "asctime"}
+_STANDARD = set(logging.makeLogRecord({}).__dict__) | {
+    "message",
+    "asctime",
+    "color_message",  # uvicorn's copy of the message, for terminals
+}
 
 
 class JsonFormatter(logging.Formatter):

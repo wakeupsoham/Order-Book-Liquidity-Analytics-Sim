@@ -50,16 +50,6 @@ Analytics::Analytics(AnalyticsConfig config)
                                       config_.windows_s.begin());
 }
 
-std::int64_t round_step(double x) noexcept {
-  std::int64_t best = 1;
-  for (std::int64_t power = 1; power <= kMaxPriceTicks / 10; power *= 10) {
-    for (const std::int64_t m : {1, 2, 5}) {
-      if (static_cast<double>(m * power) <= x) best = m * power;
-    }
-  }
-  return best;
-}
-
 void Analytics::create_detectors(double mid) {
   for (std::int64_t width : config_.bucket_ticks) {
     if (width == 0) width = round_step(mid * config_.auto_bucket_bps / 1e4);

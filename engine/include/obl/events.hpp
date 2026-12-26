@@ -28,6 +28,13 @@ struct DepthSnapshot {
   std::vector<Level> asks;
 };
 
+/// Change in displayed quantity at one price, in one depth event.
+struct LevelDelta {
+  Side side;
+  PriceTicks price;
+  std::int64_t delta;
+};
+
 /// Aggregate trade: one taker order's fills at a single price.
 struct Trade {
   PriceTicks price;

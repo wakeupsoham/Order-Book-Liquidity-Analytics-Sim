@@ -14,7 +14,7 @@ from typing import Any
 
 import aiohttp
 import certifi
-from obl_engine import ANALYTICS_VERSION, SyncConfig
+from obl_engine import ANALYTICS_VERSION, HeatmapConfig, SyncConfig
 
 from .binance import RequestBudget, RestClient, RestError
 from .capture import CaptureConfig, SymbolCapture
@@ -27,6 +27,8 @@ from .settings import Settings
 log = logging.getLogger("obl.session")
 
 Observer = Callable[[Record, EngineDriver], None]
+OnStart = Callable[[SymbolCapture, str], Observer]
+"""Given a capture that is about to run and its session ID, returns its observer."""
 
 
 def _now() -> str:
@@ -42,6 +44,7 @@ async def capture_symbol(
     tls: ssl.SSLContext | None,
     observer: Observer | None = None,
     captures: list[SymbolCapture] | None = None,
+    on_start: OnStart | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     """Capture one symbol until `stop` is set. Returns its directory and summary."""
     instrument = await rest.instrument(symbol)
@@ -74,6 +77,8 @@ async def capture_symbol(
         captures.append(capture)
     clean = False
     try:
+        if on_start is not None:
+            capture.on_applied = on_start(capture, session_id)
         await capture.run(stop)
         clean = True
     finally:
@@ -101,9 +106,15 @@ async def _clock_offset(rest: RestClient) -> dict[str, int] | None:
 
 
 async def run(
-    settings: Settings, stop: asyncio.Event, duration_s: float | None = None
+    settings: Settings,
+    stop: asyncio.Event,
+    duration_s: float | None = None,
+    on_start: OnStart | None = None,
+    heatmap: HeatmapConfig | None = None,
 ) -> list[tuple[Path, dict[str, Any]]]:
-    """Capture every configured symbol until stopped, or for `duration_s`."""
+    """Capture every configured symbol until stopped, or for `duration_s`.
+
+    With `heatmap`, observers must collect the heat map columns."""
     # An explicit CA bundle: some Python builds ship without one.
     tls = ssl.create_default_context(cafile=certifi.where())
     sync = SyncConfig()
@@ -114,6 +125,7 @@ async def run(
         snapshot_limit=settings.snapshot_limit,
         sync=sync,
         analytics=analytics_config(settings.analytics),
+        heatmap=heatmap,
     )
 
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls)) as http:
@@ -124,7 +136,14 @@ async def run(
             tasks = [
                 group.create_task(
                     capture_symbol(
-                        s, config, rest, settings.data_dir, stop, ws_tls, captures=captures
+                        s,
+                        config,
+                        rest,
+                        settings.data_dir,
+                        stop,
+                        ws_tls,
+                        captures=captures,
+                        on_start=on_start,
                     )
                 )
                 for s in settings.symbols

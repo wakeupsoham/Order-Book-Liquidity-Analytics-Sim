@@ -46,3 +46,16 @@ general:
   uncertainty was larger than the offset itself, so exchange-to-receipt lag is
   only a rough guide.
 - Nothing restarts the process if it crashes.
+
+## API
+
+- There is no login or encryption. Do not expose it beyond this computer without
+  a proxy that adds them.
+- History starts empty and is lost when the server stops. The data itself is in
+  the recordings.
+- Capture and API share one process and one event loop. A failure in either stops
+  both, and a very slow request would delay capture.
+- Tested with 41 clients on one computer, not across a network. The limit is 50
+  by default.
+- The code that drops silent clients extends Uvicorn internals, so its version is
+  restricted.

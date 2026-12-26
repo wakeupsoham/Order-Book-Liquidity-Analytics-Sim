@@ -21,7 +21,7 @@ from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-from obl_engine import AnalyticsConfig, ConnectAction, SnapshotAction, SyncConfig
+from obl_engine import AnalyticsConfig, ConnectAction, HeatmapConfig, SnapshotAction, SyncConfig
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
@@ -48,6 +48,8 @@ class CaptureConfig:
     snapshot_limit: int = 5000
     sync: SyncConfig = field(default_factory=SyncConfig)
     analytics: AnalyticsConfig = field(default_factory=AnalyticsConfig)
+    heatmap: HeatmapConfig | None = None
+    """If set, the observer must collect the engine's heat map columns."""
     handover_after_s: float = 23 * 3600.0
     """Replace connections before Binance's 24 h limit closes them."""
     handover_timeout_s: float = 30.0
@@ -114,12 +116,12 @@ class SymbolCapture:
         on_applied: Callable[[Record, EngineDriver], None] | None = None,
     ) -> None:
         self.instrument = instrument
-        self.driver = EngineDriver(config.sync, config.analytics)
+        self.driver = EngineDriver(config.sync, config.analytics, config.heatmap)
         self._config = config
         self._rest = rest
         self._journal = journal
         self._tls = tls
-        self._on_applied = on_applied
+        self.on_applied = on_applied
         self._normalizer = Normalizer(instrument)
         self._url = config.ws_url.rstrip("/") + stream_path(instrument.symbol)
 
@@ -152,6 +154,8 @@ class SymbolCapture:
         self.transitions: deque[dict[str, Any]] = deque(maxlen=1000)
         self.events: deque[LiquidityEvent] = deque(maxlen=1000)
         """Recent liquidity events. Not recorded: replay reproduces them."""
+        self.new_events: list[LiquidityEvent] = []
+        """Events found since the previous tick; set before a tick's observer runs."""
         self.event_counts: Counter[str] = Counter()
 
     # --- Lifecycle ---------------------------------------------------------
@@ -172,7 +176,6 @@ class SymbolCapture:
                 if now - next_tick > 1.0:
                     next_tick = now  # after a long stall, do not fire a burst of ticks
                 self._note(Kind.TICK)
-                self._collect_events()
                 self.ticks += 1
                 self.live_ticks += self.driver.engine.valid
                 self._manage_handover(now)
@@ -192,6 +195,10 @@ class SymbolCapture:
         await asyncio.gather(*pending, return_exceptions=True)
         self._collect_events()
         self._checkpoint()
+
+    @property
+    def recording(self) -> bool:
+        return self._journal.failure is None
 
     def status(self) -> dict[str, Any]:
         view = self.driver.engine.view(1)
@@ -236,8 +243,10 @@ class SymbolCapture:
                 )
             for action in step.actions:
                 self._perform(action)
-        if self._on_applied is not None:
-            self._on_applied(record, self.driver)
+        if record.kind is Kind.TICK:
+            self._collect_events()
+        if self.on_applied is not None:
+            self.on_applied(record, self.driver)
 
     def _note(self, kind: Kind, **values: Any) -> None:
         self._apply(
@@ -250,7 +259,7 @@ class SymbolCapture:
         )
 
     def _collect_events(self) -> None:
-        found = self.driver.engine.take_events()
+        self.new_events = found = self.driver.engine.take_events()
         self.events.extend(found)
         self.event_counts.update(e["type"] for e in found)
 

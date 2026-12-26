@@ -1,8 +1,8 @@
 # Architecture
 
-Built so far: the engine's book and sync machine, the connector, normalizer and
-journal, and replay from the command line. Metrics, event detection, the heat
-map sampler, PostgreSQL, the gateway and the frontend are the agreed design.
+Built so far: the engine, the connector, normalizer and journal, the gateway,
+and replay from the command line. PostgreSQL, the replay worker behind the
+gateway and the frontend are the agreed design.
 
 ## Overview
 
@@ -65,6 +65,14 @@ touch; it will replace the map only if a benchmark shows it matters.
 **One owner per book.** The engine is single-threaded. Other threads will get
 immutable copies, so the book needs no locks.
 
+**Timer ticks set the pace.** The gateway builds messages on the engine's 100 ms
+tick, once for all clients, so neither a burst of market data nor more clients
+multiply the work. Each client has its own mailbox and publishing never waits.
+
+**The gateway keeps history in memory for now.** It is bounded and lost on
+restart. Recordings on disk can rebuild all of it, so PostgreSQL arrives with the
+replay interface, which is the first thing to need queries across sessions.
+
 **Fail closed.** Any error clears the book. `live_book()` returns null unless
 the state is LIVE, so stale data cannot be read as live by accident.
 
@@ -87,5 +95,6 @@ unreadable, so events go to an append-only Arrow stream and are compacted later.
 | `/ws/trades` | 100 ms batches | Bounded queue with a gap marker |
 | `/ws/liquidity-events` | On event | Bounded queue with a gap marker |
 
-Every message carries sync state, validity and data age. The browser marks
-itself stale if heartbeats stop.
+Every JSON data message carries sync state, validity and data age; the binary
+heat map stream sends them in its heartbeats. The browser marks itself stale if
+heartbeats stop. Details are in the [API reference](API.md).

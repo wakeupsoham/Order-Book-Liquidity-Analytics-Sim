@@ -13,6 +13,7 @@ from obl_engine import (
     ANALYTICS_VERSION,
     AnalyticsConfig,
     DetectorConfig,
+    HeatmapConfig,
     MetricsConfig,
     SymbolEngine,
     SyncConfig,
@@ -25,7 +26,7 @@ from .records import SCHEMA_VERSION, Kind, Record
 if TYPE_CHECKING:
     from obl_engine import LiquidityEvent
 
-Config = SyncConfig | AnalyticsConfig | MetricsConfig | DetectorConfig
+Config = SyncConfig | AnalyticsConfig | MetricsConfig | DetectorConfig | HeatmapConfig
 
 
 def config_to_dict(config: Config) -> dict[str, Any]:
@@ -68,6 +69,17 @@ def analytics_config(*changes: dict[str, Any]) -> AnalyticsConfig:
         update_config(config, values)
     try:
         SymbolEngine(analytics=config)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+    return config
+
+
+def heatmap_config(changes: dict[str, Any]) -> HeatmapConfig:
+    """The default heat map settings with changes applied."""
+    config = HeatmapConfig()
+    update_config(config, changes)
+    try:
+        SymbolEngine(heatmap=config)
     except ValueError as exc:
         raise ConfigError(str(exc)) from exc
     return config

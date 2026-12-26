@@ -126,6 +126,16 @@ std::optional<Concentration> concentration(const OrderBook& book, Side side, Pri
                            : concentrate(book.asks(), side, width.v, limit);
 }
 
+std::int64_t round_step(double x) noexcept {
+  std::int64_t best = 1;
+  for (std::int64_t power = 1; power <= kMaxPriceTicks / 10; power *= 10) {
+    for (const std::int64_t m : {1, 2, 5}) {
+      if (static_cast<double>(m * power) <= x) best = m * power;
+    }
+  }
+  return best;
+}
+
 void validate(const MetricsConfig& config) {
   const auto positive = [](double x) { return std::isfinite(x) && x > 0.0; };
   if (config.imbalance_levels.empty() ||

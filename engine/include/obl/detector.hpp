@@ -115,13 +115,6 @@ struct Wall {
   std::int64_t opened_us{};
 };
 
-/// Change in displayed quantity at one price, in one depth event.
-struct LevelDelta {
-  Side side;
-  PriceTicks price;
-  std::int64_t delta;
-};
-
 struct DetectorStats {
   std::uint64_t changes{};
   std::uint64_t trades_matched{};

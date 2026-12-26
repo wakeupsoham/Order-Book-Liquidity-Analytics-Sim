@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "obl/analytics.hpp"
+#include "obl/heatmap.hpp"
 #include "obl/synchronizer.hpp"
 
 namespace obl {
@@ -16,7 +17,10 @@ namespace obl {
 /// clock, no I/O, one owner.
 class SymbolEngine {
  public:
-  explicit SymbolEngine(SyncConfig sync = {}, AnalyticsConfig analytics = {});
+  /// Without a heat map configuration none is sampled. With one, collect its
+  /// columns regularly: they are kept until taken.
+  explicit SymbolEngine(SyncConfig sync = {}, AnalyticsConfig analytics = {},
+                        std::optional<HeatmapConfig> heatmap = std::nullopt);
 
   Step start(MonoNs now);
   Step on_connected(std::uint64_t conn_id, MonoNs now);
@@ -38,13 +42,17 @@ class SymbolEngine {
   [[nodiscard]] std::vector<LiquidityEvent> take_events() {
     return analytics_.take_events();
   }
+  [[nodiscard]] std::vector<HeatmapColumn> take_heatmap_columns() {
+    return heatmap_ ? heatmap_->take_columns() : std::vector<HeatmapColumn>{};
+  }
 
  private:
-  void advance_clock(MonoNs now) noexcept;
+  void advance_clock(MonoNs now);
   Step after(Step step);
 
   BookSynchronizer sync_;
   Analytics analytics_;
+  std::optional<HeatmapSampler> heatmap_;
   MonoNs now_{};
   std::uint64_t refreshes_seen_{};
 };

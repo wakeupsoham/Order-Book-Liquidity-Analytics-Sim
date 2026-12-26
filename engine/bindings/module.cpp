@@ -9,6 +9,7 @@
 #include <nanobind/stl/variant.h>
 #include <nanobind/stl/vector.h>
 
+#include <bit>
 #include <stdexcept>
 #include <string>
 
@@ -327,10 +328,42 @@ NB_MODULE(_core, m) {
       .def_ro("ask_levels", &BookView::ask_levels)
       .def_ro("coverage_bps", &BookView::coverage_bps);
 
+  nb::class_<HeatmapConfig>(m, "HeatmapConfig")
+      .def(nb::init<>())
+      .def_rw("column_ms", &HeatmapConfig::column_ms)
+      .def_rw("bin_bps", &HeatmapConfig::bin_bps)
+      .def_rw("band_bps", &HeatmapConfig::band_bps);
+  nb::class_<HeatmapColumn>(m, "HeatmapColumn")
+      .def_ro("index", &HeatmapColumn::index)
+      .def_ro("start_ns", &HeatmapColumn::start)
+      .def_ro("end_ns", &HeatmapColumn::end)
+      .def_ro("bin_ticks", &HeatmapColumn::bin_ticks)
+      .def_prop_ro("best_bid", [](const HeatmapColumn& c) { return c.best_bid.v; })
+      .def_prop_ro("best_ask", [](const HeatmapColumn& c) { return c.best_ask.v; })
+      .def_prop_ro("bid_first_bin", [](const HeatmapColumn& c) { return c.bids.first_bin; })
+      .def_prop_ro("bid_rows", [](const HeatmapColumn& c) { return c.bids.average.size(); })
+      .def_prop_ro("ask_first_bin", [](const HeatmapColumn& c) { return c.asks.first_bin; })
+      .def_prop_ro("ask_rows", [](const HeatmapColumn& c) { return c.asks.average.size(); })
+      .def(
+          "cells",
+          [](const HeatmapColumn& c, double lot_size) {
+            static_assert(std::endian::native == std::endian::little);
+            std::vector<float> out;
+            out.reserve(2 * (c.bids.average.size() + c.asks.average.size()));
+            for (const auto* part : {&c.bids.average, &c.bids.peak, &c.asks.average, &c.asks.peak}) {
+              for (const float lots : *part) {
+                out.push_back(static_cast<float>(static_cast<double>(lots) * lot_size));
+              }
+            }
+            return nb::bytes(out.data(), out.size() * sizeof(float));
+          },
+          "lot_size"_a,
+          "Little-endian float32: bid averages, bid peaks, ask averages, ask peaks.");
+
   using Engine = SymbolEngine;
   nb::class_<Engine>(m, "SymbolEngine")
-      .def(nb::init<SyncConfig, AnalyticsConfig>(), "sync"_a = SyncConfig{},
-           "analytics"_a = AnalyticsConfig{})
+      .def(nb::init<SyncConfig, AnalyticsConfig, std::optional<HeatmapConfig>>(),
+           "sync"_a = SyncConfig{}, "analytics"_a = AnalyticsConfig{}, "heatmap"_a = nb::none())
       .def("start", &Engine::start, "now"_a)
       .def("on_connected", &Engine::on_connected, "conn_id"_a, "now"_a)
       .def("on_disconnected", &Engine::on_disconnected, "conn_id"_a, "now"_a)
@@ -381,6 +414,8 @@ NB_MODULE(_core, m) {
             return out;
           },
           "Liquidity events since the last call. They accumulate until collected.")
+      .def("take_heatmap_columns", &Engine::take_heatmap_columns,
+           "Heat map columns finished since the last call.")
       .def(
           "analytics_digest",
           [](const Engine& self) { return self.analytics().digest(); },

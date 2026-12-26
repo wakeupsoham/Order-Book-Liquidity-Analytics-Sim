@@ -76,6 +76,9 @@ struct BookMetrics {
 /// Furthest whole tick from mid that is still within `bps`.
 [[nodiscard]] PriceTicks band_limit(Side side, double mid, double bps) noexcept;
 
+/// 1, 2 or 5 times a power of ten: the largest that is not above `x`, or 1.
+[[nodiscard]] std::int64_t round_step(double x) noexcept;
+
 void validate(const MetricsConfig& config);
 
 }  // namespace obl

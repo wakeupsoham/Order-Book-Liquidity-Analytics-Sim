@@ -20,16 +20,26 @@ void collect_deltas(const OrderBook& book, Side side, std::vector<Level> levels,
 
 }  // namespace
 
-SymbolEngine::SymbolEngine(SyncConfig sync, AnalyticsConfig analytics)
-    : sync_(sync), analytics_(std::move(analytics)) {}
+SymbolEngine::SymbolEngine(SyncConfig sync, AnalyticsConfig analytics,
+                           std::optional<HeatmapConfig> heatmap)
+    : sync_(sync), analytics_(std::move(analytics)) {
+  if (heatmap) heatmap_.emplace(*heatmap);
+}
 
-void SymbolEngine::advance_clock(MonoNs now) noexcept { now_ = std::max(now_, now); }
+/// Until this input arrived the book was as it stands, so columns that ended
+/// before it are finished first.
+void SymbolEngine::advance_clock(MonoNs now) {
+  now_ = std::max(now_, now);
+  if (heatmap_) heatmap_->advance(now_);
+}
 
 /// Tell the analytics what a synchronizer step meant for the book.
 Step SymbolEngine::after(Step step) {
+  bool replaced = false;
   for (const Transition& t : step.transitions) {
     if (t.to == SyncState::Live && t.reason == Reason::Bridged) {
       analytics_.on_book_reset(*sync_.last_known_book(), now_);
+      replaced = true;
     } else if (t.from == SyncState::Live || t.from == SyncState::Stale) {
       if (t.to != SyncState::Live && t.to != SyncState::Stale) analytics_.on_book_lost();
     }
@@ -38,7 +48,9 @@ Step SymbolEngine::after(Step step) {
   if (refreshes != refreshes_seen_) {
     refreshes_seen_ = refreshes;
     analytics_.on_book_rebased(*sync_.last_known_book());
+    replaced = true;
   }
+  if (heatmap_) heatmap_->on_state(sync_.live_book(), replaced, now_);
   return step;
 }
 
@@ -72,6 +84,7 @@ Step SymbolEngine::on_depth(DepthDiff diff, MonoNs now) {
   // Report the change before after() can report a refresh that includes it.
   if (book != nullptr && sync_.last_known_book() != nullptr &&
       sync_.stats().events_applied == applied + 1) {
+    if (heatmap_) heatmap_->on_change(*sync_.last_known_book(), deltas, now_);
     if (timestamp) {
       analytics_.on_book_change(*sync_.last_known_book(), deltas, *timestamp, now_);
     } else {

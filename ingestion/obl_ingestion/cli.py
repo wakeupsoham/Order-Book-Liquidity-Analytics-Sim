@@ -1,4 +1,4 @@
-"""Command line: capture, verify, analyze and recover sessions."""
+"""Command line: capture, serve, verify, analyze and recover sessions."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     capture = commands.add_parser("capture", help="record live market data until interrupted")
     capture.add_argument("--duration", type=float, metavar="SECONDS")
+    commands.add_parser("serve", help="capture live data and serve it over HTTP and WebSocket")
     for name, text in (
         ("verify", "replay a session and check it against its checkpoints"),
         ("recover", "repair a session whose process died"),
@@ -48,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "capture":
             return _capture(Settings.from_env(), args.duration)
+        if args.command == "serve":
+            # Imported here so that capture and replay do not load the web stack.
+            from obl_backend.server import serve
+
+            return serve(Settings.from_env())
         if args.command == "verify":
             report = verify_session(args.session)
             print(json.dumps(report.to_dict(), indent=2))
