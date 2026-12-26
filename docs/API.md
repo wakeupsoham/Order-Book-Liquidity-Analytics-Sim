@@ -37,7 +37,7 @@ for a live one.
 | `/api/analytics/current` | All [metrics](ANALYTICS_METHODOLOGY.md) | |
 | `/api/analytics/history` | One point per second | `since_us`, `limit` |
 | `/api/liquidity/events` | Newest events, oldest first | `type` (repeatable), `bucket_ticks`, `after_id`, `limit` |
-| `/api/trades/recent` | Newest trades, oldest first | `limit` 1–1000 |
+| `/api/trades/recent` | Newest trades, oldest first | `limit` 1–10,000 |
 | `/api/heatmap` | Binary columns, oldest first | `after_index`, `limit` |
 | `/api/sessions` | Recordings on disk, newest first | `limit` |
 | `/api/sessions/{session_id}` | One recording's `session.json` | |
@@ -46,7 +46,7 @@ Errors are `{"detail": ...}`: 404 for an unknown symbol or session, 422 for an
 invalid parameter, 500 for a recording that cannot be read.
 
 History covers only the current run: by default an hour of metrics, 15 minutes of
-heat map, 1,000 trades and 5,000 events. Event IDs restart with the server.
+heat map, 10,000 trades and 20,000 events. Event IDs restart with the server.
 
 ## WebSocket
 

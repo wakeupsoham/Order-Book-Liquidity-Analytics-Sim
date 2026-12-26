@@ -10,11 +10,12 @@ import asyncio
 import time
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from typing import Annotated, Literal
+from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Path, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from obl_ingestion.journal import JournalError
 from obl_ingestion.replay import analytics_config, config_to_dict, heatmap_config
 from obl_ingestion.settings import Settings
@@ -31,15 +32,6 @@ _NOT_ACCEPTED = 1003
 _POLICY = 1008
 _TRY_LATER = 1013
 
-EventType = Literal[
-    "LARGE_WALL",
-    "WALL_ENDED",
-    "LIQUIDITY_ADDITION",
-    "LIQUIDITY_WITHDRAWAL",
-    "POSSIBLE_MIGRATION",
-    "POTENTIAL_SPOOFING_LIKE_PATTERN",
-    "LIQUIDITY_ABSORPTION",
-]
 Symbol = Annotated[str | None, Query(pattern="^[A-Z0-9]{2,20}$")]
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
@@ -52,6 +44,10 @@ class Market:
         self.hub = Hub(settings.api_max_clients)
         self.feeds: dict[str, SymbolFeed] = {}
         self.started = time.monotonic()
+
+    def ordered(self) -> list[SymbolFeed]:
+        """In the configured order. Captures become ready in any order."""
+        return [self.feeds[s] for s in self.settings.symbols if s in self.feeds]
 
     def feed(self, symbol: str | None) -> SymbolFeed:
         """By default the first configured symbol. Raises KeyError if unknown."""
@@ -75,7 +71,7 @@ def create_app(market: Market, lifespan: Lifespan | None = None) -> FastAPI:
     async def health(response: Response) -> schemas.Health:
         """200 if every symbol is LIVE and being recorded, otherwise 503."""
         symbols = []
-        for feed in market.feeds.values():
+        for feed in market.ordered():
             status = feed.status()
             symbols.append(
                 schemas.SymbolHealth(
@@ -107,7 +103,7 @@ def create_app(market: Market, lifespan: Lifespan | None = None) -> FastAPI:
                     price_decimals=f.capture.instrument.price_decimals,
                     qty_decimals=f.capture.instrument.qty_decimals,
                 )
-                for f in market.feeds.values()
+                for f in market.ordered()
             ],
             book_interval_ms=settings.book_interval_ms,
             analytics_interval_ms=settings.analytics_interval_ms,
@@ -120,7 +116,7 @@ def create_app(market: Market, lifespan: Lifespan | None = None) -> FastAPI:
     @app.get("/api/market/status")
     async def market_status(symbol: Symbol = None) -> schemas.MarketStatusReport:
         """Counters and latencies, for one symbol or all of them."""
-        feeds = [find(symbol)] if symbol else list(market.feeds.values())
+        feeds = [find(symbol)] if symbol else market.ordered()
         return schemas.MarketStatusReport.model_validate(
             {
                 "symbols": [
@@ -149,7 +145,7 @@ def create_app(market: Market, lifespan: Lifespan | None = None) -> FastAPI:
 
     @app.get("/api/trades/recent")
     async def trades(
-        symbol: Symbol = None, limit: Annotated[int, Query(ge=1, le=1000)] = 100
+        symbol: Symbol = None, limit: Annotated[int, Query(ge=1, le=10_000)] = 100
     ) -> schemas.Trades:
         """Oldest first."""
         feed = find(symbol)
@@ -175,7 +171,7 @@ def create_app(market: Market, lifespan: Lifespan | None = None) -> FastAPI:
     @app.get("/api/liquidity/events")
     async def events(
         symbol: Symbol = None,
-        type: Annotated[list[EventType] | None, Query()] = None,
+        type: Annotated[list[schemas.EventType] | None, Query()] = None,
         bucket_ticks: Annotated[int | None, Query(ge=1)] = None,
         after_id: Annotated[int, Query(ge=-1)] = -1,
         limit: Annotated[int, Query(ge=1, le=5000)] = 100,
@@ -234,6 +230,9 @@ def create_app(market: Market, lifespan: Lifespan | None = None) -> FastAPI:
 
     for channel in CHANNELS:
         add_stream(channel)
+
+    if (settings.ui_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=settings.ui_dir, html=True))
     return app
 
 

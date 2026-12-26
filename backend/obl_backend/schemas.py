@@ -7,6 +7,17 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+State = Literal["CONNECTING", "BUFFERING", "SYNCING", "LIVE", "STALE", "RESYNCING", "ERROR"]
+EventType = Literal[
+    "LARGE_WALL",
+    "WALL_ENDED",
+    "LIQUIDITY_ADDITION",
+    "LIQUIDITY_WITHDRAWAL",
+    "POSSIBLE_MIGRATION",
+    "POTENTIAL_SPOOFING_LIKE_PATTERN",
+    "LIQUIDITY_ABSORPTION",
+]
+
 
 class Schema(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -16,8 +27,7 @@ class Status(Schema):
     """Sent with every message. Data may be shown as live only if `valid`."""
 
     symbol: str
-    state: str
-    """CONNECTING, BUFFERING, SYNCING, LIVE, STALE, RESYNCING or ERROR."""
+    state: State
     valid: bool
     data_age_ms: float | None
     """Since the last book update was received; null before the first."""
@@ -124,7 +134,7 @@ class HistoryPoint(Schema):
     cover the shortest configured window."""
 
     ts_us: int
-    state: str
+    state: State
     mid: float | None
     spread_bps: float | None
     microprice: float | None
@@ -161,7 +171,7 @@ class LiquidityEvent(Schema):
     """An inference from public data, never a statement about intent."""
 
     id: int
-    type: str
+    type: EventType
     bucket_ticks: int
     side: Literal["bid", "ask"]
     price: float
@@ -203,7 +213,7 @@ class Error(Schema):
 
 class SymbolHealth(Schema):
     symbol: str
-    state: str
+    state: State
     valid: bool
     data_age_ms: float | None
     recording: bool

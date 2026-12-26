@@ -206,6 +206,17 @@ def test_settings_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.heatmap == {"column_ms": 500}
 
 
+async def test_the_built_interface_is_served_if_present(settings: Settings, tmp_path: Path) -> None:
+    async with running(settings) as api:
+        await api.get("/", 404)
+    (tmp_path / "ui").mkdir()
+    (tmp_path / "ui" / "index.html").write_text("<title>ui</title>")
+    async with running(settings.model_copy(update={"ui_dir": tmp_path / "ui"})) as api:
+        assert await api.get("/") == b"<title>ui</title>"
+        assert (await api.get("/api/health"))["status"] == "ok"
+        assert "detail" in await api.get("/api/nothing", 404)
+
+
 def test_schemas_refuse_unknown_fields() -> None:
     with pytest.raises(ValidationError):
         schemas.Gap.model_validate({"type": "gap", "missed_messages": 1, "extra": 1})

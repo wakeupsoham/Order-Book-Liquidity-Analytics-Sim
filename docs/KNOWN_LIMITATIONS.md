@@ -59,3 +59,15 @@ general:
   by default.
 - The code that drops silent clients extends Uvicorn internals, so its version is
   restricted.
+
+## Web interface
+
+- Tested only in Chrome, on one Mac. The phone layout is tested only at a phone's
+  window size in Chrome, not on a phone or with touch gestures.
+- Looks back 15 minutes, and only to when the server started. Recorded sessions
+  cannot be opened yet.
+- Trades and events are placed using the median lag, so any one of them can be off
+  by its own network delay: in a 7-minute run, 95% of updates were within 0.3 s.
+- The heat map cannot be read with a screen reader. The order book, trades, analytics
+  and events are ordinary tables.
+- Dark theme and English only. Times are in the computer's time zone.

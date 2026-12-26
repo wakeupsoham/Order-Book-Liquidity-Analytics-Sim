@@ -48,6 +48,8 @@ class Settings(BaseModel):
     analytics_interval_ms: int = Field(200, ge=100, le=5000, multiple_of=100)
     history_s: int = Field(3600, ge=60, le=86_400)
     heatmap_history_s: int = Field(900, ge=10, le=7200)
+    ui_dir: Path = Path("frontend/dist")
+    """The built web interface. Not served if it does not exist."""
 
     @field_validator("symbols")
     @classmethod

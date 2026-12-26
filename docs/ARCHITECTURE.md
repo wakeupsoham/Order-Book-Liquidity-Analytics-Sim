@@ -1,8 +1,8 @@
 # Architecture
 
 Built so far: the engine, the connector, normalizer and journal, the gateway,
-and replay from the command line. PostgreSQL, the replay worker behind the
-gateway and the frontend are the agreed design.
+the frontend, and replay from the command line. PostgreSQL and the replay worker
+behind the gateway are the agreed design.
 
 ## Overview
 
@@ -72,6 +72,13 @@ multiply the work. Each client has its own mailbox and publishing never waits.
 **The gateway keeps history in memory for now.** It is bounded and lost on
 restart. Recordings on disk can rebuild all of it, so PostgreSQL arrives with the
 replay interface, which is the first thing to need queries across sessions.
+
+**The frontend's types are generated from the backend's.** A field cannot be renamed
+on one side only: a test compares the generated file with the schemas.
+
+**The heat map is drawn by our own WebGL2 code.** Charting libraries draw one shape
+per cell, and a 15-minute window has over a million cells. As a texture, only new
+columns are uploaded. How it works is in [Web interface](INTERFACE.md).
 
 **Fail closed.** Any error clears the book. `live_book()` returns null unless
 the state is LIVE, so stale data cannot be read as live by accident.

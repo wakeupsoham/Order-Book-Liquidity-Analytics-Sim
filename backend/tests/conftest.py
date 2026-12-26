@@ -86,4 +86,5 @@ def settings(exchange: FakeExchange, tmp_path: Path) -> Settings:
         data_dir=tmp_path / "data",
         stale_after_s=0.5,
         api_port=0,
+        ui_dir=tmp_path / "none",
     )

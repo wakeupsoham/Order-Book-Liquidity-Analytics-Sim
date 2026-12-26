@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-500.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
+
+@theme {
+  --font-sans: "IBM Plex Sans Condensed", sans-serif;
+  --color-page: #0b0d10;
+  --color-panel: #0f1216;
+  --color-raised: #191e25;
+  --color-rule: #232932;
+  --color-ink: #e8ebef;
+  --color-soft: #a3abb6;
+  --color-faint: #7d8794;
+  /* Buying interest is blue and selling interest orange, everywhere. */
+  --color-bid: #84b9f3;
+  --color-ask: #f7a57a;
+  --color-bid-fill: #338ced;
+  --color-ask-fill: #e76624;
+  /* Reserved for the state of the connection. */
+  --color-good: #53c556;
+  --color-warn: #fbb315;
+  --color-bad: #f2706f;
+}
+
+html {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font: 12px/1.35 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 2px solid var(--color-bid-fill);
+  outline-offset: -1px;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule) transparent;
+}
